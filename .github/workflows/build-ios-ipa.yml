@@ -1,6 +1,7 @@
 name: Build iOS IPA (ARKit + LiDAR para AltStore)
 
 on: [push, workflow_dispatch]
+
 jobs:
   build-ipa:
     runs-on: macos-15
@@ -27,18 +28,28 @@ jobs:
       - name: Compilar .app para iPhone sin firma (compatible con AltStore / Sideloadly)
         working-directory: ios
         run: |
+          set -o pipefail
           WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
-          xcodebuild \
+          if ! xcodebuild \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            clean build
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            clean build 2>&1 | tee xcodebuild.log; then
+            echo "### Errores de Xcode" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|BUILD FAILED|fatal error:" xcodebuild.log | tail -n 30 >> "$GITHUB_STEP_SUMMARY" || tail -n 30 xcodebuild.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Empaquetar archivo EscuadraPro.ipa
         run: |
