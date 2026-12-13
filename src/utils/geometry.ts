@@ -81,6 +81,31 @@ export function snapPointToOrtho(
 }
 
 /**
+ * Alinea `target` a 0°, 90° o 180° respecto de la pared anterior (beforePrev -> prev),
+ * conservando la distancia medida. A diferencia de snapPointToOrtho, no depende del norte.
+ */
+export function snapPointToPreviousSegment(
+  beforePrev: { x: number; y: number },
+  prev: { x: number; y: number },
+  target: { x: number; y: number },
+  toleranceDeg = 10
+): { x: number; y: number; snapped: boolean } {
+  const wallDir = segmentAngleDeg(beforePrev, prev);
+  const turn = normalizeAngleDelta(segmentAngleDeg(prev, target) - wallDir);
+  const nearest = Math.round(turn / 90) * 90;
+  if (Math.abs(turn - nearest) > toleranceDeg) {
+    return { x: round3(target.x), y: round3(target.y), snapped: false };
+  }
+  const len = distance(prev, target);
+  const rad = (wallDir + nearest) * DEG_TO_RAD;
+  return {
+    x: round3(prev.x + len * Math.cos(rad)),
+    y: round3(prev.y + len * Math.sin(rad)),
+    snapped: true,
+  };
+}
+
+/**
  * Alinea un plano completo a escuadra:
  * - Rota la primera pared al eje horizontal (0°) si está cerca, o mantiene su rumbo.
  * - Ajusta cada pared siguiente a múltiplos exactos de 90° cuando su ángulo respecto

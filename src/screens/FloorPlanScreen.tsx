@@ -222,6 +222,8 @@ export function FloorPlanScreen({ onGoToExport }: Props) {
       {/* LIENZO INTERACTIVO DEL PLANO */}
       <View style={styles.canvasCard} onLayout={onCanvasLayout}>
         <Pressable style={styles.canvasPressable} onPress={handleCanvasTap}>
+          {/* Sin toques en el dibujo: si no, tocar sobre una línea da coordenadas equivocadas */}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Svg width={canvasSize.width} height={canvasSize.height}>
             {/* Fondo cuadrícula tipo plano */}
             {Array.from({ length: 14 }).map((_, i) => {
@@ -345,6 +347,7 @@ export function FloorPlanScreen({ onGoToExport }: Props) {
               );
             })}
           </Svg>
+          </View>
 
           {currentPlan.points.length === 0 && (
             <View pointerEvents="none" style={styles.emptyOverlay}>

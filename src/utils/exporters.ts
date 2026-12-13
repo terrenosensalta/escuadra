@@ -100,7 +100,7 @@ export function generateDXF(plan: FloorPlan): string {
     push(20, (pt.y + 0.1).toFixed(4));
     push(30, '0.0');
     push(40, '0.16');
-    push(1, label);
+    push(1, sanitizeDxfText(label));
   });
 
   // 3. Ángulos de escuadra en esquinas
@@ -134,7 +134,7 @@ export function generateDXF(plan: FloorPlan): string {
   push(0, 'ENDSEC');
   push(0, 'EOF');
 
-  return lines.join('\r\n');
+  return lines.join('\r\n') + '\r\n';
 }
 
 function sanitizeDxfText(text: string): string {

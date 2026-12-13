@@ -4,19 +4,24 @@ on: [push, workflow_dispatch]
 
 jobs:
   build-ipa:
-    runs-on: macos-15
+    # Expo SDK 58 necesita Xcode 26.4 o superior (Swift 6.2+); macos-15 trae Xcode 16.
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - name: Checkout proyecto
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Instalar dependencias npm
-        run: npm install
+        run: npm ci
+
+      - name: Verificar tipos (TypeScript)
+        run: npx tsc --noEmit
 
       - name: Generar proyecto nativo iOS (Expo Prebuild)
         run: npx expo prebuild --platform ios --clean --non-interactive
@@ -53,13 +58,17 @@ jobs:
 
       - name: Empaquetar archivo EscuadraPro.ipa
         run: |
+          set -euo pipefail
           mkdir -p Payload
           APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 2 | head -n 1)
+          test -n "$APP_PATH" || { echo "No se encontró la .app compilada"; exit 1; }
+          test -f "$APP_PATH/main.jsbundle" || { echo "La .app no incluye el código JavaScript"; exit 1; }
           cp -R "$APP_PATH" Payload/
-          zip -r EscuadraPro.ipa Payload
+          zip -qry EscuadraPro.ipa Payload
 
       - name: Subir EscuadraPro.ipa descargable
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EscuadraPro-iOS-IPA
           path: EscuadraPro.ipa
+          if-no-files-found: error

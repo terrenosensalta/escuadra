@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -44,6 +44,14 @@ export function ExportScreen() {
   const [bearingInput, setBearingInput] = useState(
     String(currentPlan.gpsAnchor?.bearingDeg ?? 0)
   );
+  // Al cambiar de plano, mostrar sus propias coordenadas y no las del plano anterior
+  useEffect(() => {
+    setLatInput(String(currentPlan.gpsAnchor?.latitude ?? -34.603722));
+    setLonInput(String(currentPlan.gpsAnchor?.longitude ?? -58.381592));
+    setBearingInput(String(currentPlan.gpsAnchor?.bearingDeg ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPlan.id]);
+
   const [locating, setLocating] = useState(false);
   const [exporting, setExporting] = useState<'dxf' | 'kml' | null>(null);
 
@@ -92,7 +100,7 @@ export function ExportScreen() {
       setGpsAnchor({
         latitude: lat,
         longitude: lon,
-        bearingDeg: parseFloat(bearingInput) || 0,
+        bearingDeg: parseFloat(bearingInput.replace(',', '.')) || 0,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch {
@@ -149,7 +157,7 @@ export function ExportScreen() {
     const lat = parseFloat(latInput.replace(',', '.'));
     const lon = parseFloat(lonInput.replace(',', '.'));
     const bearing = parseFloat(bearingInput.replace(',', '.')) || 0;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) {
       Alert.alert('Coordenadas inválidas', 'Ingresa una latitud y longitud válidas para el KML.');
       return;
     }
@@ -176,6 +184,29 @@ export function ExportScreen() {
     }
   };
 
+  // Solo avisa si el plano activo tiene puntos que no están guardados
+  const confirmDiscard = (action: () => void) => {
+    const saved = savedPlans.find((p) => p.id === currentPlan.id);
+    const unsaved =
+      currentPlan.points.length > 0 &&
+      JSON.stringify([saved?.points, saved?.closed]) !==
+        JSON.stringify([currentPlan.points, currentPlan.closed]);
+    if (!unsaved) {
+      action();
+      return;
+    }
+    Alert.alert('Plano sin guardar', `Se van a perder los cambios de "${currentPlan.name}".`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Continuar', style: 'destructive', onPress: action },
+    ]);
+  };
+
+  const confirmDelete = (id: string, name: string) =>
+    Alert.alert('Borrar plano', `¿Borrar "${name}"? No se puede deshacer.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Borrar', style: 'destructive', onPress: () => deleteSavedPlan(id) },
+    ]);
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Exportar Plano</Text>
@@ -187,7 +218,7 @@ export function ExportScreen() {
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>{currentPlan.name}</Text>
-          <TouchableOpacity onPress={createNewPlan}>
+          <TouchableOpacity onPress={() => confirmDiscard(createNewPlan)}>
             <Text style={styles.linkText}>+ Nuevo plano</Text>
           </TouchableOpacity>
         </View>
@@ -332,13 +363,13 @@ export function ExportScreen() {
           <Text style={styles.cardTitle}>Planos guardados ({savedPlans.length})</Text>
           {savedPlans.map((p) => (
             <View key={p.id} style={styles.savedRow}>
-              <TouchableOpacity style={{ flex: 1 }} onPress={() => loadPlan(p.id)}>
+              <TouchableOpacity style={{ flex: 1 }} onPress={() => confirmDiscard(() => loadPlan(p.id))}>
                 <Text style={styles.savedName}>{p.name}</Text>
                 <Text style={styles.savedMeta}>
                   {p.points.length} puntos · {p.closed ? 'Cerrado' : 'Abierto'}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => deleteSavedPlan(p.id)} style={{ padding: 6 }}>
+              <TouchableOpacity onPress={() => confirmDelete(p.id, p.name)} style={{ padding: 6 }}>
                 <Ionicons name="trash-outline" size={18} color={COLORS.dangerRed} />
               </TouchableOpacity>
             </View>

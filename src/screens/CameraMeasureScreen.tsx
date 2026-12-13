@@ -37,6 +37,7 @@ import {
   RAD_TO_DEG,
   round3,
   snapPointToOrtho,
+  snapPointToPreviousSegment,
   tiltFromGravity,
 } from '../utils/geometry';
 
@@ -251,6 +252,20 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
     }));
   }, [worldPoints, phoneHeightM, yawRad, tiltDownRad, stageSize]);
 
+  // Al salir del modo Medir la vista ARKit se desmonta y pierde sus puntos: limpiamos su estado
+  useEffect(() => {
+    if (mode === 'live') return;
+    setArPoints2D([]);
+    setArLiveDistM(null);
+    setArAngleDeg(null);
+    setArIsSquare90(false);
+    setArSurfaceFound(false);
+  }, [mode]);
+
+  // Con ARKit los puntos viven en la vista nativa; sin ARKit, en worldPoints
+  const livePointCount = isNativeARKitAvailable ? arPoints2D.length : worldPoints.length;
+  const liveIsSquare90 = isNativeARKitAvailable ? arIsSquare90 : isAtSquare90;
+
   const handleArMeasureUpdate = (e: ARKitMeasureUpdateEvent) => {
     const d = e.nativeEvent;
     setArSurfaceFound(d.surfaceFound);
@@ -303,12 +318,14 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
     let nextX = liveAim.x;
     let nextY = liveAim.y;
 
-    if (snapOrtho) {
-      const snapped = snapPointToOrtho(
+    // El imán se alinea a la pared anterior; la primera pared queda tal como se midió
+    if (snapOrtho && worldPoints.length >= 2) {
+      const beforePrev = worldPoints[worldPoints.length - 2];
+      const snapped = snapPointToPreviousSegment(
+        { x: beforePrev.wx, y: beforePrev.wy },
         { x: prev.wx, y: prev.wy },
         { x: liveAim.x, y: liveAim.y },
-        12,
-        false
+        12
       );
       nextX = snapped.x;
       nextY = snapped.y;
@@ -580,7 +597,9 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
         <View style={styles.photoStage}>
           <Pressable style={StyleSheet.absoluteFill} onPress={handlePhotoTap}>
             <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            <Svg width={stageSize.width} height={stageSize.height} style={StyleSheet.absoluteFill}>
+            {/* Sin toques en el dibujo: si no, tocar sobre una línea da coordenadas equivocadas */}
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={stageSize.width} height={stageSize.height}>
               {calPoints.length === 2 && (
                 <G>
                   <Line
@@ -662,6 +681,7 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
                 </G>
               ))}
             </Svg>
+            </View>
           </Pressable>
 
           <View style={styles.topOverlay}>
@@ -1038,11 +1058,11 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
                     : isAtSquare90
                     ? '¡ESCUADRA 90° EXACTA! Estás perpendicular a tu Pared 1'
                     : `Gira hasta llegar a 90° (actual: ${Math.abs(relativeAngle ?? 0).toFixed(1)}°) · Pendiente: ${slopePct.toFixed(1)}%`
-                  : worldPoints.length === 0
+                  : livePointCount === 0
                   ? 'Apunta el punto amarillo a la 1ª esquina del suelo y presiona +'
-                  : isAtSquare90
+                  : liveIsSquare90
                   ? '¡A escuadra 90°! Presiona + para fijar esta esquina'
-                  : `Mueve el iPhone a la esquina ${worldPoints.length + 1} y presiona +`}
+                  : `Mueve el iPhone a la esquina ${livePointCount + 1} y presiona +`}
               </Text>
             </View>
           </View>
@@ -1136,22 +1156,22 @@ export function CameraMeasureScreen({ onGoToPlan }: Props) {
                 <TouchableOpacity
                   style={styles.sideBtn}
                   onPress={handleUndoLive}
-                  disabled={worldPoints.length === 0}
+                  disabled={livePointCount === 0}
                 >
                   <Ionicons
                     name="arrow-undo-outline"
                     size={22}
-                    color={worldPoints.length > 0 ? COLORS.white : COLORS.textMuted}
+                    color={livePointCount > 0 ? COLORS.white : COLORS.textMuted}
                   />
                   <Text style={styles.sideBtnLabel}>
-                    {worldPoints.length > 0 ? `Deshacer (${worldPoints.length})` : 'Deshacer'}
+                    {livePointCount > 0 ? `Deshacer (${livePointCount})` : 'Deshacer'}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[
                     styles.addPointCircle,
-                    isAtSquare90 && { borderColor: COLORS.squareGreen },
+                    liveIsSquare90 && { borderColor: COLORS.squareGreen },
                   ]}
                   onPress={handleDropLivePoint}
                   activeOpacity={0.8}
