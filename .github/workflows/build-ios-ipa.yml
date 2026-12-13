@@ -1,9 +1,6 @@
 name: Build iOS IPA (ARKit + LiDAR para AltStore)
 
-on:
-  workflow_dispatch:
-push:
-  branches:[main] 
+on: [push, workflow_dispatch]
 jobs:
   build-ipa:
     runs-on: macos-15
