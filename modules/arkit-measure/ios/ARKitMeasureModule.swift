@@ -21,19 +21,19 @@ public class ARKitMeasureModule: Module {
 
       AsyncFunction("addPoint") { (view: ARKitMeasureView) -> [String: Any] in
         return view.addPointAtReticle()
-      }
+      }.runOnQueue(.main)
 
       AsyncFunction("undoLastPoint") { (view: ARKitMeasureView) in
         view.undoLastPoint()
-      }
+      }.runOnQueue(.main)
 
       AsyncFunction("clearPoints") { (view: ARKitMeasureView) in
         view.clearAllPoints()
-      }
+      }.runOnQueue(.main)
 
       AsyncFunction("getPoints2D") { (view: ARKitMeasureView) -> [[String: Any]] in
         return view.exportPlanPoints2D()
-      }
+      }.runOnQueue(.main)
     }
   }
 }

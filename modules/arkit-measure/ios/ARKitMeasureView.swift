@@ -120,7 +120,7 @@ public class ARKitMeasureView: ExpoView, ARSCNViewDelegate, ARSessionDelegate {
     return nil
   }
 
-  public func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+  nonisolated public func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.updateLiveMeasurement(time: time)
