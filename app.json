@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Escuadra Pro",
+    "slug": "escuadra-pro",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.escuadrapro.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Escuadra Pro usa la cámara en vivo para apuntar puntos, medir distancias y alinear escuadras a 90 grados.",
+        "NSMotionUsageDescription": "Escuadra Pro usa el giroscopio y acelerómetro para mantener el nivel y calcular ángulos de escuadra de 90 grados.",
+        "NSLocationWhenInUseUsageDescription": "Escuadra Pro usa tu ubicación opcionalmente para georreferenciar el plano al exportar a KML (Google Earth)."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1220",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

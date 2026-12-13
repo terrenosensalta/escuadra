@@ -1,0 +1,56 @@
+name: Build iOS IPA (ARKit + LiDAR para AltStore)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout proyecto
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependencias npm
+        run: npm install
+
+      - name: Generar proyecto nativo iOS (Expo Prebuild)
+        run: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Instalar CocoaPods (incluyendo módulo ARKitMeasure)
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Compilar .app para iPhone sin firma (compatible con AltStore / Sideloadly)
+        working-directory: ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Empaquetar archivo EscuadraPro.ipa
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 2 | head -n 1)
+          cp -R "$APP_PATH" Payload/
+          zip -r EscuadraPro.ipa Payload
+
+      - name: Subir EscuadraPro.ipa descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: EscuadraPro-iOS-IPA
+          path: EscuadraPro.ipa
